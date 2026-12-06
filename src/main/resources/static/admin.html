@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StepByBelle Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Allura&family=Playfair+Display:wght@400;700&family=Poppins:wght@400;500;600&family=Rubik+Mono+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="left">
+      <div class="brand"><span class="name">StepByBelle</span><span class="sub">BOOTS RENTAL</span></div>
+      <button class="hamburger" aria-label="Menu">☰</button>
+    </div>
+    <div class="userbox">
+      <button id="userBtn"><i data-ic="user" data-size="22"></i> <span id="uname"></span> &#9662;</button>
+      <div class="userdrop" id="userDrop"><button data-logout>Logout</button></div>
+    </div>
+  </header>
+
+  <aside class="sidebar">
+    <nav>
+      <button class="nav-item active" data-page="dashboard"><span class="i"><i data-ic="home"></i></span>Dashboard</button>
+      <button class="nav-item" data-page="boots"><span class="i"><i data-ic="boot"></i></span>Boots</button>
+      <button class="nav-item" data-page="customers"><span class="i"><i data-ic="users"></i></span>Customers</button>
+      <button class="nav-item" data-page="rentals"><span class="i"><i data-ic="calendar"></i></span>Rentals</button>
+      <button class="nav-item" data-page="returns"><span class="i"><i data-ic="package"></i></span>Returns</button>
+    </nav>
+    <button class="nav-item logout" data-logout><span class="i"><i data-ic="logout"></i></span>Logout</button>
+  </aside>
+
+  <main class="main">
+    <!-- Dashboard -->
+    <section class="page active" id="page-dashboard">
+      <h2>Dashboard</h2>
+      <div class="cards">
+        <div class="card"><div class="ci"><i data-ic="boot" data-size="30"></i></div><div class="lbl">Total Boots</div><div class="num" id="s-total">0</div></div>
+        <div class="card"><div class="ci"><i data-ic="check" data-size="30"></i></div><div class="lbl">Available</div><div class="num" id="s-avail">0</div></div>
+        <div class="card"><div class="ci"><i data-ic="home" data-size="30"></i></div><div class="lbl">Rented</div><div class="num" id="s-rented">0</div></div>
+        <div class="card"><div class="ci"><i data-ic="users" data-size="30"></i></div><div class="lbl">Customers</div><div class="num" id="s-cust">0</div></div>
+        <div class="card"><div class="ci"><i data-ic="money" data-size="30"></i></div><div class="lbl">Total Revenue</div><div class="num" id="s-rev">₱0</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Recent Rentals</h3><button class="view-all" data-go="rentals">View All</button></div>
+        <table><thead><tr><th>ID</th><th>Customer</th><th>Boot</th><th>Rental Date</th><th>Return Date</th><th>Status</th></tr></thead>
+          <tbody id="recentBody"></tbody></table>
+      </div>
+    </section>
+
+    <!-- Boots -->
+    <section class="page" id="page-boots">
+      <div class="page-head"><h2>BOOTS</h2><button class="btn btn-green" id="addBoot">+ Add Boot</button></div>
+      <div class="search"><i data-ic="heart" data-size="26"></i><input id="bootSearch" placeholder="Search boots..."></div>
+      <div class="table-wrap"><table class="boot-table">
+        <thead><tr><th>ID</th><th>Image</th><th>Name</th><th>Size</th><th>Price/Day</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="bootBody"></tbody></table></div>
+      <div class="pager" id="bootPager"></div>
+    </section>
+
+    <!-- Customers -->
+    <section class="page" id="page-customers">
+      <div class="page-head"><h2>CUSTOMERS</h2><button class="btn btn-green" id="addCust">+ Add Customer</button></div>
+      <div class="search"><i data-ic="heart" data-size="26"></i><input id="custSearch" placeholder="Search customers..."></div>
+      <div class="panel"><table><thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Phone</th><th>Rentals</th><th>Action</th></tr></thead>
+        <tbody id="custBody"></tbody></table></div>
+    </section>
+
+    <!-- Rentals -->
+    <section class="page" id="page-rentals">
+      <div class="page-head"><h2>RENTALS</h2><button class="btn btn-green" id="addRental">+ New Rental</button></div>
+      <div class="panel"><table><thead><tr><th>ID</th><th>Customer</th><th>Boot</th><th>Rental Date</th><th>Return Date</th><th>Total</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="rentBody"></tbody></table></div>
+    </section>
+
+    <!-- Returns -->
+    <section class="page" id="page-returns">
+      <h2>RETURNS</h2>
+      <div class="panel"><h3 style="margin-bottom:10px">Waiting to be returned</h3>
+        <table><thead><tr><th>ID</th><th>Customer</th><th>Boot</th><th>Due Date</th><th>Action</th></tr></thead><tbody id="dueBody"></tbody></table></div>
+      <div class="panel"><h3 style="margin-bottom:10px">Returned history</h3>
+        <table><thead><tr><th>ID</th><th>Customer</th><th>Boot</th><th>Rental Date</th><th>Returned On</th><th>Total</th></tr></thead><tbody id="doneBody"></tbody></table></div>
+    </section>
+  </main>
+</div>
+
+<script src="/js/art.js"></script>
+<script src="/js/common.js"></script>
+<script>
+let bootPage = 1;
+const loaders = {dashboard: loadDashboard, boots: loadBoots, customers: loadCustomers, rentals: loadRentals, returns: loadReturns};
+
+hydrateIcons();
+initUser("admin");
+setupShell();
+$$(".nav-item[data-page]").forEach(n => n.onclick = () => navigate(n.dataset.page, loaders));
+$$("[data-go]").forEach(b => b.onclick = () => navigate(b.dataset.go, loaders));
+
+const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+/* ------------- Dashboard ------------- */
+async function loadDashboard() {
+  const s = await api("/api/stats");
+  $("#s-total").textContent = s.total_boots;
+  $("#s-avail").textContent = s.available;
+  $("#s-rented").textContent = s.rented;
+  $("#s-cust").textContent = s.customers;
+  $("#s-rev").textContent = money(s.revenue);
+  $("#recentBody").innerHTML = s.recent.length ? s.recent.map(r => `
+    <tr><td>#${r.code}</td><td>${esc(r.customer)}</td><td>${esc(r.boot)}</td><td>${fmtDate(r.rental_date)}</td><td>${fmtDate(r.return_date)}</td>
+    <td><span class="badge ${r.status}">${r.status}</span></td></tr>`).join("") : `<tr><td colspan="6" class="empty">No rentals yet.</td></tr>`;
+}
+
+/* ------------- Boots ------------- */
+async function loadBoots() {
+  const q = $("#bootSearch").value;
+  const d = await api(`/api/boots?page=${bootPage}&per_page=5&q=${encodeURIComponent(q)}`);
+  $("#bootBody").innerHTML = d.items.length ? d.items.map(b => `
+    <tr><td>#${b.code}</td><td>${bootPic(b)}</td><td>${esc(b.name)}</td><td>${esc(b.size)}</td><td>${Number(b.price_per_day)}</td>
+    <td><span class="badge ${b.status === "Rented" ? "RentedBoot" : "Available"}">${b.status}</span></td>
+    <td><button class="icon-btn" title="Edit" data-edit="${b.id}">${icon("edit", 22)}</button><button class="icon-btn" title="Delete" data-del="${b.id}">${icon("trash", 22)}</button></td></tr>`).join("")
+    : `<tr><td colspan="7" class="empty">No boots found.</td></tr>`;
+  const pg = $("#bootPager");
+  let h = `<button ${d.page <= 1 ? "disabled" : ""} data-p="${d.page - 1}">&lt;</button>`;
+  for (let i = 1; i <= d.pages; i++) h += `<button class="${i === d.page ? "cur" : ""}" data-p="${i}">${i}</button>`;
+  h += `<button ${d.page >= d.pages ? "disabled" : ""} data-p="${d.page + 1}">&gt;</button>`;
+  pg.innerHTML = h;
+  $$("button[data-p]", pg).forEach(b => b.onclick = () => { bootPage = +b.dataset.p; loadBoots(); });
+  $$("[data-edit]").forEach(b => b.onclick = () => bootForm(d.items.find(x => x.id == b.dataset.edit)));
+  $$("[data-del]").forEach(b => b.onclick = async () => {
+    if (!(await confirmBox("Delete this boot? This cannot be undone."))) return;
+    try { await api("/api/boots/" + b.dataset.del, {method: "DELETE"}); toast("Boot deleted"); loadBoots(); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+$("#bootSearch").oninput = debounce(() => { bootPage = 1; loadBoots(); });
+$("#addBoot").onclick = () => bootForm(null);
+
+function bootForm(b) {
+  const m = openModal(`<h3>${b ? "Edit" : "Add"} Boot</h3>
+    <form id="bootF">
+      <label>Name</label><input name="name" required value="${esc(b?.name)}">
+      <div class="row"><div><label>Size (e.g. 37-38)</label><input name="size" required value="${esc(b?.size)}"></div>
+      <div><label>Price per day (₱)</label><input name="price_per_day" type="number" min="0" step="1" required value="${esc(b?.price_per_day)}"></div></div>
+      <label>Description</label><textarea name="description" rows="3">${esc(b?.description)}</textarea>
+      <label>Photo (optional, max 5MB)</label><input name="image" type="file" accept="image/*">
+      <div class="actions"><button type="button" class="btn btn-ghost btn-sm" id="cancel">Cancel</button><button class="btn btn-primary btn-sm">Save</button></div>
+    </form>`);
+  $("#cancel", m).onclick = closeModal;
+  $("#bootF", m).onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await api(b ? "/api/boots/" + b.id : "/api/boots", {method: "POST", body: new FormData(e.target)});
+      closeModal(); toast("Boot saved"); loadBoots();
+    } catch (err) { toast(err.message, true); }
+  };
+}
+
+/* ------------- Customers ------------- */
+async function loadCustomers() {
+  const d = await api("/api/customers?q=" + encodeURIComponent($("#custSearch").value));
+  $("#custBody").innerHTML = d.items.length ? d.items.map(c => `
+    <tr><td>${esc(c.full_name)}</td><td>${esc(c.username)}</td><td>${esc(c.email) || "-"}</td><td>${esc(c.phone) || "-"}</td><td>${c.rental_count}</td>
+    <td><button class="icon-btn" title="Edit" data-edit="${c.id}">${icon("edit", 20)}</button><button class="icon-btn" title="Delete" data-del="${c.id}">${icon("trash", 20)}</button></td></tr>`).join("")
+    : `<tr><td colspan="6" class="empty">No customers found.</td></tr>`;
+  $$("#custBody [data-edit]").forEach(b => b.onclick = () => custForm(d.items.find(x => x.id == b.dataset.edit)));
+  $$("#custBody [data-del]").forEach(b => b.onclick = async () => {
+    if (!(await confirmBox("Delete this customer and their rental history?"))) return;
+    try { await api("/api/customers/" + b.dataset.del, {method: "DELETE"}); toast("Customer deleted"); loadCustomers(); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+$("#custSearch").oninput = debounce(loadCustomers);
+$("#addCust").onclick = () => custForm(null);
+
+function custForm(c) {
+  const m = openModal(`<h3>${c ? "Edit" : "Add"} Customer</h3>
+    <form id="custF">
+      <label>Full name</label><input name="full_name" required value="${esc(c?.full_name)}">
+      ${c ? "" : `<label>Username</label><input name="username" required minlength="3">`}
+      <div class="row"><div><label>Email</label><input name="email" type="email" required placeholder="name@email.com" value="${esc(c?.email)}"></div>
+      <div><label>Phone</label><input name="phone" type="tel" required pattern="09[0-9]{9}" maxlength="11" placeholder="09XXXXXXXXX" title="11 digits starting with 09" value="${esc(c?.phone)}"></div></div>
+      <label>${c ? "New password (leave blank to keep)" : "Password (min 6)"}</label><input name="password" type="password" minlength="6" ${c ? "" : "required"}>
+      <div class="actions"><button type="button" class="btn btn-ghost btn-sm" id="cancel">Cancel</button><button class="btn btn-primary btn-sm">Save</button></div>
+    </form>`);
+  $("#cancel", m).onclick = closeModal;
+  $("#custF", m).onsubmit = async e => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target));
+    try {
+      await api(c ? "/api/customers/" + c.id : "/api/customers", {method: c ? "PUT" : "POST", json: body});
+      closeModal(); toast("Customer saved"); loadCustomers();
+    } catch (err) { toast(err.message, true); }
+  };
+}
+
+/* ------------- Rentals ------------- */
+async function loadRentals() {
+  const d = await api("/api/rentals");
+  $("#rentBody").innerHTML = d.items.length ? d.items.map(r => `
+    <tr><td>#${r.code}</td><td>${esc(r.customer)}</td><td>${esc(r.boot)}</td><td>${fmtDate(r.rental_date)}</td><td>${fmtDate(r.return_date)}</td>
+    <td>${money(r.total)}</td><td><span class="badge ${r.status}">${r.status}</span></td>
+    <td>${r.status === "Rented" ? `<button class="btn btn-pink btn-sm" data-ret="${r.id}">Mark returned</button>` : ""}
+      <button class="icon-btn" title="Delete" data-del="${r.id}">${icon("trash", 20)}</button></td></tr>`).join("")
+    : `<tr><td colspan="8" class="empty">No rentals yet.</td></tr>`;
+  bindRentalActions("#rentBody", loadRentals);
+}
+function bindRentalActions(scope, reload) {
+  $$(`${scope} [data-ret]`).forEach(b => b.onclick = async () => {
+    try { await api(`/api/rentals/${b.dataset.ret}/return`, {method: "POST"}); toast("Marked as returned"); reload(); }
+    catch (e) { toast(e.message, true); }
+  });
+  $$(`${scope} [data-del]`).forEach(b => b.onclick = async () => {
+    if (!(await confirmBox("Delete this rental record?"))) return;
+    try { await api("/api/rentals/" + b.dataset.del, {method: "DELETE"}); toast("Rental deleted"); reload(); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+$("#addRental").onclick = async () => {
+  const [cust, boots] = await Promise.all([api("/api/customers"), api("/api/boots?status=Available&per_page=50")]);
+  if (!boots.items.length) return toast("No boots are available right now.", true);
+  if (!cust.items.length) return toast("Add a customer first.", true);
+  const m = openModal(`<h3>New Rental</h3>
+    <form id="rentF">
+      <label>Customer</label><select name="user_id">${cust.items.map(c => `<option value="${c.id}">${esc(c.full_name)}</option>`).join("")}</select>
+      <label>Boot</label><select name="boot_id" id="rBoot">${boots.items.map(b => `<option value="${b.id}" data-price="${b.price_per_day}">${esc(b.name)} (${esc(b.size)}) - ${money(b.price_per_day)}/day</option>`).join("")}</select>
+      <div class="row"><div><label>Rental date</label><input type="date" name="rental_date" id="rFrom" value="${today()}" required></div>
+      <div><label>Return date</label><input type="date" name="return_date" id="rTo" value="${today()}" required></div></div>
+      <div class="est" id="est"></div>
+      <div class="actions"><button type="button" class="btn btn-ghost btn-sm" id="cancel">Cancel</button><button class="btn btn-primary btn-sm">Create rental</button></div>
+    </form>`);
+  const calc = () => {
+    const price = +$("#rBoot", m).selectedOptions[0].dataset.price;
+    const days = Math.round((new Date($("#rTo", m).value) - new Date($("#rFrom", m).value)) / 864e5) + 1;
+    $("#est", m).textContent = days > 0 ? `${days} day(s) × ${money(price)} = ${money(days * price)}` : "Return date must not be before the rental date.";
+  };
+  ["rBoot", "rFrom", "rTo"].forEach(id => $("#" + id, m).onchange = calc); calc();
+  $("#cancel", m).onclick = closeModal;
+  $("#rentF", m).onsubmit = async e => {
+    e.preventDefault();
+    try { await api("/api/rentals", {method: "POST", json: Object.fromEntries(new FormData(e.target))}); closeModal(); toast("Rental created"); loadRentals(); }
+    catch (err) { toast(err.message, true); }
+  };
+};
+
+/* ------------- Returns ------------- */
+async function loadReturns() {
+  const [due, done] = await Promise.all([api("/api/rentals?status=Rented"), api("/api/rentals?status=Returned")]);
+  $("#dueBody").innerHTML = due.items.length ? due.items.map(r => `
+    <tr><td>#${r.code}</td><td>${esc(r.customer)}</td><td>${esc(r.boot)}</td><td>${fmtDate(r.return_date)}${r.return_date < today() ? ' <span class="overdue">overdue</span>' : ""}</td>
+    <td><button class="btn btn-pink btn-sm" data-ret="${r.id}">Mark returned</button></td></tr>`).join("")
+    : `<tr><td colspan="5" class="empty">Nothing waiting to be returned.</td></tr>`;
+  $("#doneBody").innerHTML = done.items.length ? done.items.map(r => `
+    <tr><td>#${r.code}</td><td>${esc(r.customer)}</td><td>${esc(r.boot)}</td><td>${fmtDate(r.rental_date)}</td><td>${fmtDate(r.returned_at)}</td><td>${money(r.total)}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="empty">No returns yet.</td></tr>`;
+  bindRentalActions("#dueBody", loadReturns);
+}
+
+navigate(location.hash.slice(1) in loaders ? location.hash.slice(1) : "dashboard", loaders);
+</script>
+</body>
+</html>

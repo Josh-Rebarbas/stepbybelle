@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StepByBelle - Rent Boots</title>
+<link href="https://fonts.googleapis.com/css2?family=Allura&family=Playfair+Display:wght@400;700&family=Poppins:wght@400;500;600&family=Rubik+Mono+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="left">
+      <div class="brand"><span class="name">StepByBelle</span><span class="sub">BOOTS RENTAL</span></div>
+      <button class="hamburger" aria-label="Menu">☰</button>
+    </div>
+    <div class="userbox">
+      <button id="userBtn"><i data-ic="user" data-size="22"></i> <span id="uname"></span> &#9662;</button>
+      <div class="userdrop" id="userDrop"><button data-logout>Logout</button></div>
+    </div>
+  </header>
+
+  <aside class="sidebar">
+    <nav>
+      <button class="nav-item active" data-page="browse"><span class="i"><i data-ic="boot"></i></span>Browse Boots</button>
+      <button class="nav-item" data-page="mine"><span class="i"><i data-ic="calendar"></i></span>My Rentals</button>
+      <button class="nav-item" data-page="profile"><span class="i"><i data-ic="user"></i></span>My Profile</button>
+    </nav>
+    <button class="nav-item logout" data-logout><span class="i"><i data-ic="logout"></i></span>Logout</button>
+  </aside>
+
+  <main class="main">
+    <section class="page active" id="page-browse">
+      <h2>BROWSE BOOTS</h2>
+      <div class="filters">
+        <div class="search"><i data-ic="heart" data-size="26"></i><input id="q" placeholder="Search boots..."></div>
+        <select id="statusF"><option value="">All boots</option><option value="Available" selected>Available only</option></select>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="pager" id="pager"></div>
+    </section>
+
+    <section class="page" id="page-mine">
+      <h2>MY RENTALS</h2>
+      <div class="panel"><table><thead><tr><th>ID</th><th>Boot</th><th>Rental Date</th><th>Return Date</th><th>Total</th><th>Status</th></tr></thead>
+        <tbody id="mineBody"></tbody></table></div>
+    </section>
+
+    <section class="page" id="page-profile">
+      <h2>MY PROFILE</h2>
+      <div class="panel profile-card">
+        <div class="avatar-box">
+          <div class="avatar" id="avatar"><i data-ic="user" data-size="56"></i></div>
+          <input type="file" id="photoInput" accept="image/*" hidden>
+          <button class="btn btn-primary btn-sm" id="photoBtn" type="button">Upload photo</button>
+        </div>
+        <div class="profile-info">
+          <p><b>Name:</b> <span id="p_name"></span></p>
+          <p><b>Username:</b> <span id="p_user"></span></p>
+          <p><b>Email:</b> <span id="p_email"></span></p>
+          <p><b>Phone:</b> <span id="p_phone"></span></p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="/js/art.js"></script>
+<script src="/js/common.js"></script>
+<script>
+let page = 1;
+const loaders = {browse: loadBrowse, mine: loadMine, profile: async () => {}};
+hydrateIcons();
+initUser("customer").then(u => { if (!u) return; $("#p_name").textContent = u.full_name; $("#p_user").textContent = u.username; $("#p_email").textContent = u.email || "-"; $("#p_phone").textContent = u.phone || "-"; showAvatar(u); });
+setupShell();
+$$(".nav-item[data-page]").forEach(n => n.onclick = () => navigate(n.dataset.page, loaders));
+let ME_ID = null;
+function savedPic() { try { return localStorage.getItem("pp:" + ME_ID); } catch (e) { return null; } }
+function showAvatar(u) {
+  if (u && u.id) ME_ID = u.id;
+  const local = savedPic();
+  const src = (u && u.profile_image) || local;
+  if (!src) return;
+  const mk = cls => {
+    const i = document.createElement("img");
+    i.alt = ""; if (cls) i.className = cls;
+    let tried = false;
+    // if the server copy can't be loaded, use the copy saved in this browser
+    i.onerror = () => { if (!tried && local && src !== local) { tried = true; i.src = local; } else i.style.display = "none"; };
+    i.src = src;
+    return i;
+  };
+  $("#avatar").replaceChildren(mk());
+  const h = $("#userBtn .ic, #userBtn .avatar-sm");
+  if (h) h.replaceWith(mk("avatar-sm"));
+}
+function blobToDataUrl(b) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error("Could not read the picture.")); r.readAsDataURL(b); });
+}
+// Any picture the browser can open (jpg, png, webp, jfif, avif, bmp...) is shrunk and converted to JPEG first
+function toJpeg(file, max = 400) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+      const x = c.getContext("2d");
+      x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(b) : reject(new Error("Could not convert that picture.")), "image/jpeg", 0.85);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file can't be opened as a picture. Please choose another one.")); };
+    img.src = url;
+  });
+}
+$("#photoBtn").onclick = () => $("#photoInput").click();
+$("#photoInput").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    const blob = await toJpeg(f);
+    const fd = new FormData();
+    fd.append("image", blob, "photo.jpg");
+    const d = await api("/api/me/photo", {method: "POST", body: fd});
+    try { localStorage.setItem("pp:" + ME_ID, await blobToDataUrl(blob)); } catch (e2) {}
+    showAvatar({id: ME_ID, profile_image: d.profile_image});
+    toast("Profile photo updated");
+  } catch (err) { toast(err.message, true); }
+  e.target.value = "";
+};
+const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+async function loadBrowse() {
+  const d = await api(`/api/boots?page=${page}&per_page=8&q=${encodeURIComponent($("#q").value)}&status=${$("#statusF").value}`);
+  $("#grid").innerHTML = d.items.length ? d.items.map(b => `
+    <div class="boot-card">
+      <div class="pic">${bootImg(b)}</div>
+      <h4>${esc(b.name)}</h4>
+      <div class="meta">Size ${esc(b.size)}</div>
+      <div class="meta desc">${esc(b.description)}</div>
+      <div class="price">${money(b.price_per_day)} / day</div>
+      <span class="badge ${b.status === "Rented" ? "RentedBoot" : "Available"}" style="align-self:center">${b.status}</span>
+      <button class="btn btn-primary btn-sm" data-rent="${b.id}" ${b.status !== "Available" ? "disabled style='opacity:.4'" : ""}>Rent this boot</button>
+    </div>`).join("") : `<div class="empty" style="grid-column:1/-1">No boots found.</div>`;
+  let h = `<button ${d.page <= 1 ? "disabled" : ""} data-p="${d.page - 1}">&lt;</button>`;
+  for (let i = 1; i <= d.pages; i++) h += `<button class="${i === d.page ? "cur" : ""}" data-p="${i}">${i}</button>`;
+  h += `<button ${d.page >= d.pages ? "disabled" : ""} data-p="${d.page + 1}">&gt;</button>`;
+  $("#pager").innerHTML = h;
+  $$("#pager [data-p]").forEach(b => b.onclick = () => { page = +b.dataset.p; loadBrowse(); });
+  $$("[data-rent]").forEach(b => b.onclick = () => rentForm(d.items.find(x => x.id == b.dataset.rent)));
+}
+$("#q").oninput = debounce(() => { page = 1; loadBrowse(); });
+$("#statusF").onchange = () => { page = 1; loadBrowse(); };
+
+function rentForm(b) {
+  const m = openModal(`<h3>Rent ${esc(b.name)}</h3>
+    <p style="font-size:.85rem">Size ${esc(b.size)} • ${money(b.price_per_day)} per day</p>
+    <form id="rentF">
+      <div class="row"><div><label>Rental date</label><input type="date" name="rental_date" id="rFrom" min="${today()}" value="${today()}" required></div>
+      <div><label>Return date</label><input type="date" name="return_date" id="rTo" min="${today()}" value="${today()}" required></div></div>
+      <div class="est" id="est"></div>
+      <div class="actions"><button type="button" class="btn btn-ghost btn-sm" id="cancel">Cancel</button><button class="btn btn-primary btn-sm">Confirm rental</button></div>
+    </form>`);
+  const calc = () => {
+    const days = Math.round((new Date($("#rTo", m).value) - new Date($("#rFrom", m).value)) / 864e5) + 1;
+    $("#est", m).textContent = days > 0 ? `${days} day(s) × ${money(b.price_per_day)} = ${money(days * b.price_per_day)}` : "Return date must not be before the rental date.";
+  };
+  $("#rFrom", m).onchange = $("#rTo", m).onchange = calc; calc();
+  $("#cancel", m).onclick = closeModal;
+  $("#rentF", m).onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const r = await api("/api/rentals", {method: "POST", json: {boot_id: b.id, ...Object.fromEntries(new FormData(e.target))}});
+      closeModal(); toast(`Rental #${r.code} confirmed! Total ${money(r.total)}`); loadBrowse();
+    } catch (err) { toast(err.message, true); }
+  };
+}
+
+async function loadMine() {
+  const d = await api("/api/rentals");
+  $("#mineBody").innerHTML = d.items.length ? d.items.map(r => `
+    <tr><td>#${r.code}</td><td>${esc(r.boot)}</td><td>${fmtDate(r.rental_date)}</td><td>${fmtDate(r.return_date)}</td><td>${money(r.total)}</td>
+    <td><span class="badge ${r.status}">${r.status}</span></td></tr>`).join("")
+    : `<tr><td colspan="6" class="empty">You have no rentals yet. Go rent a pair!</td></tr>`;
+}
+
+navigate(location.hash.slice(1) in loaders ? location.hash.slice(1) : "browse", loaders);
+</script>
+</body>
+</html>
